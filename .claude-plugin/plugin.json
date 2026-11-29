@@ -1,6 +1,6 @@
 {
   "name": "secureai-scan",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Offline AI/LLM security scanner: prompt injection, MCP command injection and tool poisoning, RAG leaks, poisoned Agent Skills. Scan code, or check a skill/MCP server before you install it.",
   "author": { "name": "Akshay Kanthed" },
   "homepage": "https://github.com/akanthed/SecureAI-Scan",
@@ -11,7 +11,7 @@
   "mcpServers": {
     "secureai-scan": {
       "command": "npx",
-      "args": ["--yes", "--package=secureai-scan@0.13.0", "secureai-scan-mcp"]
+      "args": ["--yes", "--package=secureai-scan@0.13.1", "secureai-scan-mcp"]
     }
   }
 }
