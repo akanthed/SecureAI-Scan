@@ -18,7 +18,7 @@
 A default scan reports only what it can prove. No account, no upload, nothing leaves your machine. TypeScript, JavaScript, Python, MCP configs, and Agent Skill bundles are detected automatically.
 
 ```bash
-npx --yes secureai-scan@0.13.0 scan .
+npx --yes secureai-scan@0.13.1 scan .
 ```
 
 <p align="center">

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.1 — 2026-11-29
 
 ### Fixed (false positives)
 Found by scanning 50 popular public MCP servers (by stars) from GitHub. Each was a `proven`-tier finding on code that is not a vulnerability.
