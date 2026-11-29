@@ -21,6 +21,12 @@ A default scan reports only what it can prove. No account, no upload, nothing le
 npx --yes secureai-scan@0.13.0 scan .
 ```
 
+<p align="center">
+  <img src="docs/secureai-scan-demo.gif" alt="Terminal recording: secureai-scan installed audits a sample Cursor MCP config and reports an inline secret (MCP005, critical) and an unpinned package (MCP004, high); secureai-scan scan . then reports MCP013, a model-controlled tool argument traced from source to a shell sink" width="760">
+</p>
+
+<sub>Real CLI output (v0.13.0) against a small sample Cursor config and a sample MCP server. The text is verbatim; colors are applied when the recording is rendered. The config and key are made up.</sub>
+
 ## What a finding looks like
 
 An MCP server, the way they are commonly written:
