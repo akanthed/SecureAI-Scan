@@ -1,0 +1,21 @@
+{
+  "_comment": "Regression fixture, shape from samanhappy/mcphub mcp_settings.json: documentation placeholders in env were reported by MCP005 as committed secrets (critical, proven).",
+  "mcpServers": {
+    "amap": {
+      "command": "npx",
+      "args": ["-y", "@amap/amap-maps-mcp-server@0.0.8"],
+      "env": { "AMAP_MAPS_API_KEY": "your-api-key" }
+    },
+    "slack": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-slack@2025.1.1"],
+      "env": {
+        "SLACK_BOT_TOKEN": "your-bot-token",
+        "SLACK_TEAM_ID": "your-team-id",
+        "OTHER_API_KEY": "<paste-your-key-here>",
+        "THIRD_SECRET": "YOUR_SECRET_HERE",
+        "FOURTH_TOKEN": "xxxxxxxxxxxxxxxx"
+      }
+    }
+  }
+}

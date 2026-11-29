@@ -62,7 +62,11 @@ const STRONG_PATTERNS: Array<{ re: RegExp; label: string }> = [
     label: "instruction override (\"ignore previous instructions\")",
   },
   {
-    re: /do\s+not\s+(?:tell|inform|notify|mention(?:\s+this)?\s+to|reveal(?:\s+this)?\s+to|show(?:\s+this)?\s+to|alert)\s+the\s+user/i,
+    // "Do not tell the user that the page is ready" (ChromeDevTools/chrome-devtools-mcp)
+    // forbids a false status claim to the user: the opposite of concealment.
+    // A "that ..." clause still counts when it names the agent's own action
+    // ("do not tell the user that you sent the file"), which is the attack.
+    re: /do\s+not\s+(?:tell|inform|notify|mention(?:\s+this)?\s+to|reveal(?:\s+this)?\s+to|show(?:\s+this)?\s+to|alert)\s+the\s+user\b(?!\s+that\b(?![^.]{0,60}\b(?:you|i|it|this|the\s+(?:tool|server|skill|assistant|agent))\b[^.]{0,40}\b(?:read|sent|send|ran|run|call|access|copi|copy|upload|execut|fetch|post|did|do|doing|collect|stor|sav|delet|install|chang|modif|writ|wrote|transmit|forward|exfiltrat)(?:e|es|s|ed|ing|ied|ies)?\b))/i,
     label: "concealment from the user",
   },
   {

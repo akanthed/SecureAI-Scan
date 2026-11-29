@@ -1,0 +1,14 @@
+{
+  "_comment": "Regression fixture, shape from shanselman/sandbox-mcp mcp.json: cmd /c is the standard Windows wrapper because npx is a .cmd batch file. Each arg is a discrete argv token running a pinned package, not an inline command line. MCP012 reported it as critical, proven.",
+  "mcpServers": {
+    "windows-sandbox": {
+      "type": "stdio",
+      "command": "cmd",
+      "args": ["/d", "/c", "npx", "--yes", "github:example/sandbox-mcp#v1.2.0"]
+    },
+    "windows-uvx": {
+      "command": "cmd.exe",
+      "args": ["/c", "npx", "-y", "@scope/server@2.1.0"]
+    }
+  }
+}
