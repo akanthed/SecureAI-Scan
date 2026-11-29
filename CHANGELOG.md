@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **MCP013/MCP014 name every tool that reaches a shared sink.** There is one finding per sink line, so when ten tools funnel into one `exec` wrapper (nickgnd/tmux-mcp), the finding named only the first and fixing that tool looked like fixing the sink. The summary and the sink step of the trace now read "(also reached from 9 other tools: `list-panes`, `capture-pane`, ...)". Which findings are reported is unchanged: MCP013/MCP014 results are identical before and after on 58 real repos (50 public MCP servers plus the regression SDK and server repos); 6 large repos timed out and were not compared.
+
 ## 0.13.0 — 2026-11-01
 
 ### Added
