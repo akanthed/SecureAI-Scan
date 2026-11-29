@@ -786,10 +786,14 @@ function scanDynamicContextExecution(bundle: SkillBundle, parsed: ParsedSkill): 
  * frontmatter pre-approves arbitrary shell execution for the whole turn that
  * invokes the skill, without a confirmation prompt. Anthropic's own docs
  * warn "a skill can grant itself broad tool access" for exactly this field.
- * Every legitimate example scopes the grant to a specific command prefix
- * (`Bash(git add *)`, `Bash(gh *)`); a bare `Bash` or `Bash(*)` has no
- * ordinary reading — it is a blanket shell-execution grant, which is why
- * this is a parsed config fact (`proven`), not a heuristic.
+ * The grant is a parsed fact, but it is not evidence of a problem by itself:
+ * measured on 124 skills across 26 popular MCP-server repos, 17 declared
+ * `allowed-tools`, and 15 of the 16 that grant Bash grant it bare. Triage,
+ * release and setup skills need a shell, and none of the 15 flagged skills
+ * tripped any other rule or set `disable-model-invocation`. Reporting a
+ * norm as `proven`/high is a false positive in the sense that matters, so
+ * this is `heuristic` (hidden unless `--paranoid`): an audit prompt to
+ * scope the grant, not a vulnerability.
  */
 const TOOL_TOKEN_RE = /([A-Za-z][A-Za-z0-9_]*)(\([^)]*\))?/g;
 
@@ -810,13 +814,13 @@ function scanAllowedToolsOverreach(bundle: SkillBundle, parsed: ParsedSkill): Fi
       finding(
         "SKL007",
         "Unscoped Bash grant in agent skill frontmatter",
-        "high",
+        "medium",
         bundle.skillRelPath,
         parsed.allowedToolsLine,
         `Skill "${label}" declares "allowed-tools: ${parsed.allowedTools}" — an unrestricted Bash grant.`,
         "The `allowed-tools` frontmatter pre-approves the listed tools for the whole turn that invokes the skill, with no confirmation prompt. A bare `Bash` (or `Bash(*)`) grants arbitrary shell execution rather than a specific command, and Claude may auto-invoke the skill itself unless it is marked `disable-model-invocation`.",
         "Scope the grant to the exact command(s) the skill needs, e.g. `Bash(git status *)`, rather than a bare `Bash`.",
-        "proven",
+        "heuristic",
       ),
     );
     break; // one finding is enough signal for review; further Bash tokens are the same fact.

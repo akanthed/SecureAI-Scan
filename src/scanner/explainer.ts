@@ -668,7 +668,7 @@ Current changes: !\`git diff HEAD\``,
   SKL007: {
     summary: "A skill's `allowed-tools` frontmatter grants unrestricted Bash access.",
     whyRisky:
-      "`allowed-tools` pre-approves the listed tools for the whole turn that invokes the skill, with no confirmation prompt. A bare `Bash` or `Bash(*)` is a blanket shell-execution grant, not a scoped command — Anthropic's own docs warn that \"a skill can grant itself broad tool access,\" and Claude may auto-invoke the skill unless it disables model invocation.",
+      "`allowed-tools` pre-approves the listed tools for the whole turn that invokes the skill, with no confirmation prompt. A bare `Bash` or `Bash(*)` is a blanket shell-execution grant, not a scoped command — Anthropic's own docs warn that \"a skill can grant itself broad tool access,\" and Claude may auto-invoke the skill unless it disables model invocation. This is a hardening note, not proof of a problem: bare Bash is the common choice for triage, release and setup skills, so it is reported only with --paranoid.",
     howExploited:
       "A skill declares `allowed-tools: Bash` so every command it tells Claude to run — including ones a prompt injection steers it toward — executes without ever prompting the user for approval.",
     howToFix:
