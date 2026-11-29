@@ -188,3 +188,47 @@ test("a reused command variable passed to an exec wrapper is judged at the call"
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("one shared sink reached from several tools names all of them, and fixing one tool still leaves the finding", () => {
+  // Shape from nickgnd/tmux-mcp: every tool funnels into one `exec` wrapper, so
+  // there is one finding per sink. It used to name only the first tool, which
+  // made a fix to that tool look like a fix to the sink.
+  const server = (guardFirst) => `
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { runTmux } from "./tmux.js";
+const server = new McpServer({ name: "t", version: "1.0.0" });
+server.tool("list-windows", "List windows", { sessionId: z.string() }, async ({ sessionId }) => {
+  ${guardFirst ? 'if (!/^[A-Za-z0-9_-]+$/.test(sessionId)) throw new Error("bad");' : ""}
+  return { content: [{ type: "text", text: await runTmux("list-windows -t '" + sessionId + "'") }] };
+});
+server.tool("list-panes", "List panes", { windowId: z.string() }, async ({ windowId }) => {
+  return { content: [{ type: "text", text: await runTmux(\`list-panes -t '\${windowId}'\`) }] };
+});
+server.tool("kill-pane", "Kill a pane", { paneId: z.string() }, async ({ paneId }) => {
+  return { content: [{ type: "text", text: await runTmux(\`kill-pane -t '\${paneId}'\`) }] };
+});
+`;
+  const tmux = `
+import { exec } from "node:child_process";
+import { promisify } from "node:util";
+const run = promisify(exec);
+export async function runTmux(cmd: string): Promise<string> {
+  const { stdout } = await run(\`tmux \${cmd}\`);
+  return stdout;
+}
+`;
+  const open = scan(tempRepo({ "src/index.ts": server(false), "src/tmux.ts": tmux })).filter((f) => f.rule_id === "MCP013");
+  assert.equal(open.length, 1, "one finding per sink");
+  assert.match(open[0].summary, /also reached from 2 other tools/);
+  for (const name of ["list-windows", "list-panes", "kill-pane"]) {
+    assert.ok(open[0].summary.includes(name), `names ${name}: ${open[0].summary}`);
+  }
+  assert.match(open[0].trace.at(-1).note, /also reached from 2 other tools/, "the terminal report prints the trace");
+
+  // Guard the first tool only: the sink is still reached from the other two.
+  const stillOpen = scan(tempRepo({ "src/index.ts": server(true), "src/tmux.ts": tmux })).filter((f) => f.rule_id === "MCP013");
+  assert.equal(stillOpen.length, 1);
+  assert.match(stillOpen[0].summary, /`list-panes`/);
+  assert.ok(!stillOpen[0].summary.includes("`list-windows`"), "the guarded tool is not named");
+});

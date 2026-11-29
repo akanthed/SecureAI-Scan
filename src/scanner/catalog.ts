@@ -444,7 +444,7 @@ export const RULE_CATALOG: Record<string, RuleCatalogEntry> = {
   SKL007: entry(
     "SKL007",
     "Unscoped Bash grant in agent skill frontmatter",
-    "high",
+    "medium",
     "LLM03",
     "A bare `Bash` (or `Bash(*)`) in a skill's `allowed-tools` pre-approves arbitrary shell execution for the whole turn, with no confirmation prompt.",
     "Scope every `allowed-tools` Bash grant to the exact command prefix the skill needs.",

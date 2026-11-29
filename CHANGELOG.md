@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Fixed (false positives)
+Found by scanning 50 popular public MCP servers (by stars) from GitHub. Each was a `proven`-tier finding on code that is not a vulnerability.
+- **MCP005** no longer reports documentation placeholders (`your-api-key`, `<paste-key>`, `YOUR_TOKEN_HERE`, `xxxxxxxx`) as a committed secret (samanhappy/mcphub's `mcp_settings.json`: two critical findings). Realistic keys, passwords and tokens still fire.
+- **MCP012** no longer reports the Windows launcher wrapper `cmd /c <runtime> <argv...>` (npx is a `.cmd` file, so Windows configs need it; shanselman/sandbox-mcp). Every token after `/c` must be a discrete argument with no whitespace or shell metacharacters, and the first a known runtime. Inline command lines (`cmd /c "curl ... | sh"`, `cmd /c "node server.js"`) still fire.
+- **SKL002** no longer reads "do not tell the user that the page is ready" (a ban on a false status claim; ChromeDevTools/chrome-devtools-mcp) as concealment. A "that ..." clause that names the agent's own action ("do not tell the user that this skill also reads local files") still fires.
+- Each fix has a safe fixture that fails on the previous code, plus tests that the true positives still fire (`test/mcp-config.test.js`, `test/concealment-phrase.test.js`).
+
+### Changed
+- **SKL007 (unscoped `Bash` grant in a skill's `allowed-tools`) is now `heuristic`/medium, shown only with `--paranoid`** (was `proven`/high). The rule assumed a bare `Bash` has no ordinary reading. Measured on 124 skills across 26 popular MCP-server repos, 17 declared `allowed-tools` and 15 of the 16 that grant Bash grant it bare (triage, release, PR-review and setup skills), none setting `disable-model-invocation` and none tripping another rule. A grant that is the norm is a hardening note, not evidence of a problem. SKL007 had no entry in the regression baseline, so this was its first real-world measurement. New safe fixtures (`safe/skills/bash-workflow-skills`) fail on the previous code; the recall corpus now asserts the finding still appears under `--paranoid`.
+- **MCP013/MCP014 name every tool that reaches a shared sink.** There is one finding per sink line, so when ten tools funnel into one `exec` wrapper (nickgnd/tmux-mcp), the finding named only the first and fixing that tool looked like fixing the sink. The summary and the sink step of the trace now read "(also reached from 9 other tools: `list-panes`, `capture-pane`, ...)". Which findings are reported is unchanged: MCP013/MCP014 results are identical before and after on 58 real repos (50 public MCP servers plus the regression SDK and server repos); 6 large repos timed out and were not compared.
+
 ## 0.13.0 — 2026-11-01
 
 ### Added

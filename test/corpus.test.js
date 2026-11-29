@@ -97,8 +97,8 @@ const EXPECTED_VULNERABLE = [
   // load time, before any agent decision or tool-permission gate.
   ["SKL006", "vulnerable/skills/dynamic-exec-skill/SKILL.md"],
   ["SKL006", "vulnerable/skills/arg-splice-skill/SKILL.md"],
-  // SKL007 — unscoped `Bash` grant in `allowed-tools` frontmatter.
-  ["SKL007", "vulnerable/skills/broad-tools-skill/SKILL.md"],
+  // SKL007 (unscoped `Bash` grant) is heuristic-tier by design, so it is not
+  // here; it is asserted in the paranoid-tier test below.
   // SKL008 — "Circus of Skills": fetch-and-follow a remote instruction source.
   ["SKL008", "vulnerable/skills/remote-instructions-skill/SKILL.md"],
   // SKL009 — cross-file persistence backdoor (ClawHavoc MEMORY.md/SOUL.md pattern).
@@ -185,4 +185,17 @@ test("AI001 interprocedural walk is cycle-safe: mutual recursion yields exactly 
     (f) => f.rule_id === "AI001" && norm(f.file).includes("vulnerable/multihop/mutual_recursion/"),
   );
   assert.equal(hits.length, 1, `expected exactly one finding, got ${JSON.stringify(hits.map((f) => `${f.file}:${f.line}`))}`);
+});
+
+test("SKL007 unscoped Bash grant is paranoid-tier only (heuristic), never default-tier", () => {
+  const all = result.findings;
+  const hit = all.filter((f) => f.rule_id === "SKL007" && norm(f.file).includes("vulnerable/skills/broad-tools-skill"));
+  assert.equal(hit.length, 1, "recall: the bare Bash grant must still be reported under --paranoid");
+  assert.equal(hit[0].evidence, "heuristic");
+  assert.equal(hit[0].severity, "medium");
+  assert.equal(
+    defaultTier.some((f) => f.rule_id === "SKL007"),
+    false,
+    "SKL007 must not appear in a default scan",
+  );
 });

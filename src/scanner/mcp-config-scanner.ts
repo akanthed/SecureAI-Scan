@@ -133,6 +133,22 @@ const SECRET_NAME_HINT = /(key|token|secret|password|passwd|credential)/i;
 const SECRET_LOCATION_NAME = /_(?:FILE|FILEPATH|PATH|DIR|DIRECTORY|FOLDER)S?$/i;
 const ENV_REFERENCE = /^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$|^\$\{env:[^}]+\}$|^\${input:[^}]+\}$/;
 
+// Documentation placeholders, not credentials: "your-api-key", "<paste-key>",
+// "YOUR_SECRET_HERE", "xxxxxxxx". Found in samanhappy/mcphub's own
+// mcp_settings.json, which MCP005 reported as two critical, proven leaks.
+// Deliberately narrow, because a real secret must never be waved through:
+// only an instruction-style lead word ("your-", "replace-", "insert-"...), a
+// bracketed or templated slot, an explicit placeholder word, or a masked run.
+const PLACEHOLDER_LEAD = /^(?:your|replace|insert|enter|paste|put)(?:[-_ .]|$)/i;
+const PLACEHOLDER_WORD = /(?:^|[-_ .])(?:placeholder|changeme|redacted|dummy|todo|tbd)(?:$|[-_ .])|(?:^|[-_ .])(?:here|example)$/i;
+const PLACEHOLDER_SLOT = /^<[^<>]+>$|^\{\{[^{}]+\}\}$|^\[[^[\]]+\]$/;
+const PLACEHOLDER_MASK = /^[xX*•.#-]{4,}$|[xX]{6,}$|\*{4,}$|\.\.\.$/;
+
+function isPlaceholderSecret(value: string): boolean {
+  const v = value.trim();
+  return PLACEHOLDER_SLOT.test(v) || PLACEHOLDER_LEAD.test(v) || PLACEHOLDER_WORD.test(v) || PLACEHOLDER_MASK.test(v);
+}
+
 const SHELL_INTERPRETER_BASENAMES = new Set([
   "bash",
   "sh",
@@ -151,6 +167,27 @@ const SHELL_INTERPRETER_BASENAMES = new Set([
 function commandBasename(command: string): string {
   const base = command.split(/[\\/]/).pop() ?? command;
   return base.toLowerCase();
+}
+
+// On Windows, npx/uvx/npm are .cmd batch files, so a config that launches one
+// has to go through `cmd /c`. That is a launcher wrapper, not an inline script:
+// "cmd /c npx --yes pkg@1.2.3". It is exempt only when every token after the
+// switches is a discrete argv item (no whitespace, no shell metacharacters)
+// and the first is a known runtime. `cmd /c "curl ... | sh"` and
+// `cmd /c "node server.js"` (one string, a command line) are still flagged.
+// Found in shanselman/sandbox-mcp, reported as critical, proven.
+const WINDOWS_WRAPPED_RUNTIMES = new Set(["npx", "uvx", "pnpx", "bunx", "npm", "pnpm", "yarn", "bun", "uv", "node", "python", "python3", "deno"]);
+const SHELL_METACHARS = /[\s|&;<>`$()^%!"'\\]/;
+
+function isWindowsRuntimeWrapper(command: string, args: string[] | undefined): boolean {
+  const base = commandBasename(command).replace(/\.exe$/, "");
+  if (base !== "cmd" || !args) return false;
+  let i = 0;
+  while (i < args.length && /^\/[dsq]$/i.test(args[i])) i++; // /d /s /q switches
+  if (i >= args.length || args[i].toLowerCase() !== "/c") return false;
+  const rest = args.slice(i + 1);
+  if (rest.length === 0 || !WINDOWS_WRAPPED_RUNTIMES.has(rest[0].toLowerCase())) return false;
+  return rest.every((a) => a.length > 0 && !SHELL_METACHARS.test(a));
 }
 
 function isPinnedPackage(spec: string): boolean {
@@ -200,7 +237,11 @@ export function scanMcpConfigs(rootPath: string, skipPaths?: string[]): Finding[
       }
 
       // MCP012 — raw shell interpreter as the launcher
-      if (server.command && SHELL_INTERPRETER_BASENAMES.has(commandBasename(server.command))) {
+      if (
+        server.command &&
+        SHELL_INTERPRETER_BASENAMES.has(commandBasename(server.command)) &&
+        !isWindowsRuntimeWrapper(server.command, server.args)
+      ) {
         findings.push({
           rule_id: "MCP012",
           title: "MCP server launched via a raw shell interpreter",
@@ -223,6 +264,7 @@ export function scanMcpConfigs(rootPath: string, skipPaths?: string[]): Finding[
         if (SECRET_LOCATION_NAME.test(key)) continue;
         if (value.length < 8) continue;
         if (ENV_REFERENCE.test(value.trim())) continue;
+        if (isPlaceholderSecret(value)) continue;
         findings.push({
           rule_id: "MCP005",
           title: "Secret committed in MCP config",
