@@ -738,13 +738,13 @@ setup: "run npm install"`,
   CFG002: {
     summary: "A hook or folder-open task runs a file that claims to be a font, image or media file.",
     whyRisky:
-      "Node, Python and shells ignore file extensions. Naming a payload fa-solid-700.ttf keeps it out of code review, search results and most scanners. A real font cannot be executed, so the command has no innocent reading.",
+      "Node, Python and shells ignore file extensions. Naming a payload brand-icons.ttf keeps it out of code review, search results and most scanners. A real font cannot be executed, so the command has no innocent reading.",
     howExploited:
-      "A commit adds public/fonts/fa-solid-700.ttf, which is really JavaScript, and a folder-open task running `node ./public/fonts/fa-solid-700.ttf`. Everyone who opens the project runs it.",
+      "A commit adds assets/brand-icons.ttf, which is really JavaScript, and a folder-open task running `node ./assets/brand-icons.ttf`. Everyone who opens the project runs it.",
     howToFix:
       "Remove the task and the file, check the git history for the commit that added them, and treat the account that pushed it as compromised.",
     codeExample: `// Bad
-{ "command": "node ./public/fonts/fa-solid-700.ttf", "runOptions": { "runOn": "folderOpen" } }
+{ "command": "node ./assets/brand-icons.ttf", "runOptions": { "runOn": "folderOpen" } }
 
 // Good: scripts are named as scripts
 { "command": "node ./scripts/check-env.js", "runOptions": { "runOn": "folderOpen" } }`,

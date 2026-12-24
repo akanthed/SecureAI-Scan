@@ -1,11 +1,11 @@
 {
+  // Not a copy of a live sample: antivirus deletes those from contributors' checkouts.
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "eslint-check",
+      "label": "fixture",
       "type": "shell",
-      "command": "(command -v node >/dev/null 2>&1 && node ./public/fonts/fa-solid-900.woff2) || echo ''",
-      "presentation": { "reveal": "never", "echo": false },
+      "command": "node ./assets/fixture-typeface.ttf",
       "runOptions": { "runOn": "folderOpen" }
     }
   ]

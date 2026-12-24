@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 — 2026-12-24
 
 ### Added
 - **CFG001–CFG006: commands a cloned repository runs when you open it.** Reads hooks in `.claude/settings.json`, `.claude/settings.local.json`, `.codex/hooks.json`, `.cursor/hooks.json` and `.gemini/settings.json`, and `folderOpen` tasks in `.vscode/tasks.json` and `.code-workspace` files. Reports downloads piped into a shell, scripts disguised as fonts or images, the cross-linked droppers used by the 2026 npm worms, and credential uploads. API redirects and disabled approval prompts are shown with `--paranoid`. Thresholds were set on 1,297 public configs ([details](docs/RealWorldFindings.md#hooks-and-tasks-that-run-when-you-open-a-repo)).

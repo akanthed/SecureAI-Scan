@@ -18,7 +18,7 @@
 A default scan reports only what it can prove. No account, no upload, nothing leaves your machine. TypeScript, JavaScript, Python, MCP configs, and Agent Skill bundles are detected automatically.
 
 ```bash
-npx --yes secureai-scan@0.13.1 scan .
+npx --yes secureai-scan@0.14.0 scan .
 ```
 
 <p align="center">
@@ -79,7 +79,7 @@ It's scoped deliberately to LLM, MCP, RAG, and agent risks. It is not a general 
 Hooks in `.claude/settings.json` and `folderOpen` tasks in `.vscode/tasks.json` run commands when a project is opened. Clone it, then scan it from outside:
 
 ```bash
-npx --yes secureai-scan scan ./cloned-repo --only-cfg
+npx --yes secureai-scan@0.14.0 scan ./cloned-repo --only-cfg
 ```
 
 It reports commands that download and run code, run a script disguised as a font, start a known worm dropper, or upload a credential file. Ordinary hooks are not reported. See [what we found in 1,297 public configs](docs/RealWorldFindings.md#hooks-and-tasks-that-run-when-you-open-a-repo).
