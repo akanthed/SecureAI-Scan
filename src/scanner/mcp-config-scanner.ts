@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Finding } from "./types.js";
+import type { ConfigInputs, Finding } from "./types.js";
 import { evidenceConfidence } from "./confidence.js";
 import { stripBom } from "../utils/text.js";
+import { parseJsonc } from "../utils/jsonc.js";
 import { describeLauncher, redactUrl } from "../utils/redact.js";
 import { launchedPackage } from "../utils/launch.js";
 
@@ -81,22 +82,20 @@ export function findMcpConfigFiles(rootPath: string, skipPaths?: string[]): stri
   return results;
 }
 
-export function parseServers(raw: string): { servers: McpServerEntry[]; lines: string[] } {
+/** `parsed` is false when the file is not readable as JSON, so callers can say it was not checked. */
+export function parseServers(raw: string): { servers: McpServerEntry[]; lines: string[]; parsed: boolean } {
   const lines = raw.split(/\r?\n/);
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return { servers: [], lines };
-  }
-  if (typeof parsed !== "object" || parsed === null) return { servers: [], lines };
+  // Comments and trailing commas are legal in .vscode/mcp.json; a strict parse
+  // dropped those files and reported them as clean.
+  const parsed = parseJsonc(raw);
+  if (typeof parsed !== "object" || parsed === null) return { servers: [], lines, parsed: false };
 
   const obj = parsed as Record<string, unknown>;
   const container =
     (obj.mcpServers as Record<string, unknown> | undefined) ??
     (obj.servers as Record<string, unknown> | undefined) ??
     undefined;
-  if (!container || typeof container !== "object") return { servers: [], lines };
+  if (!container || typeof container !== "object") return { servers: [], lines, parsed: true };
 
   const servers: McpServerEntry[] = [];
   for (const [name, value] of Object.entries(container)) {
@@ -117,7 +116,7 @@ export function parseServers(raw: string): { servers: McpServerEntry[]; lines: s
       url: typeof v.url === "string" ? v.url : typeof v.serverUrl === "string" ? (v.serverUrl as string) : undefined,
     });
   }
-  return { servers, lines };
+  return { servers, lines, parsed: true };
 }
 
 /** Find the 1-based line where a string first appears, for report anchoring. */
@@ -199,7 +198,7 @@ function isPinnedPackage(spec: string): boolean {
   return /^[~^]?v?\d/.test(version);
 }
 
-export function scanMcpConfigs(rootPath: string, skipPaths?: string[]): Finding[] {
+export function scanMcpConfigs(rootPath: string, skipPaths?: string[], inputs?: ConfigInputs): Finding[] {
   const findings: Finding[] = [];
   const resolvedRoot = path.resolve(rootPath);
 
@@ -208,10 +207,12 @@ export function scanMcpConfigs(rootPath: string, skipPaths?: string[]): Finding[
     try {
       raw = stripBom(fs.readFileSync(configPath, "utf-8"));
     } catch {
+      inputs?.unparsed.push(path.relative(resolvedRoot, configPath));
       continue;
     }
     const relFile = path.relative(resolvedRoot, configPath);
-    const { servers, lines } = parseServers(raw);
+    const { servers, lines, parsed } = parseServers(raw);
+    (parsed ? inputs?.read : inputs?.unparsed)?.push(relFile);
 
     for (const server of servers) {
       // MCP004 — unpinned package execution

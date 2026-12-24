@@ -36,6 +36,12 @@ export interface Finding {
   trace?: TraceStep[];
 }
 
+/** Filled in by the config scanners: which files they read, and which they could not. Relative paths. */
+export interface ConfigInputs {
+  read: string[];
+  unparsed: string[];
+}
+
 export interface RuleContext {
   project: Project;
   sourceFiles: SourceFile[];

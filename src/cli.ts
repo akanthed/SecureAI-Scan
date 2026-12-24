@@ -21,6 +21,7 @@ import { getOwnVersion } from "./utils/version.js";
 import { scanSkillFiles, findSkillFiles } from "./scanner/skill-scanner.js";
 import { resolveTarget } from "./scanner/fetch-target.js";
 import { scanInstalled } from "./scanner/installed.js";
+import { coverageCounts, type ScanCoverage } from "./scanner/coverage.js";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -133,6 +134,7 @@ export async function runCli(argv: string[]): Promise<void> {
     .option("--only-mcp", "Run only MCP rules (MCP001–MCP014)")
     .option("--only-vec", "Run only Vector/RAG rules (VEC001–VEC004)")
     .option("--only-skl", "Run only Agent Skill rules (SKL001–SKL005)")
+    .option("--only-cfg", "Run only coding-agent and editor config rules (CFG001–CFG006)")
     .option(
       "--check-dependencies",
       "Also check package.json/requirements.txt against the npm/PyPI registry for typos and hallucinated packages (DEP001/DEP002). Not required for DEP003 (known-malicious packages) — that runs offline on every scan",
@@ -154,6 +156,7 @@ export async function runCli(argv: string[]): Promise<void> {
           onlyMcp?: boolean;
           onlyVec?: boolean;
           onlySkl?: boolean;
+          onlyCfg?: boolean;
           paranoid?: boolean;
           limit?: number;
           output?: string;
@@ -186,6 +189,7 @@ export async function runCli(argv: string[]): Promise<void> {
           options.onlyMcp ?? false,
           options.onlyVec ?? false,
           options.onlySkl ?? false,
+          options.onlyCfg ?? false,
         );
 
         // Requesting DEP001/DEP002 explicitly via --rules is a clear signal
@@ -241,6 +245,7 @@ export async function runCli(argv: string[]): Promise<void> {
 
         const minSeverity = options.severity ?? activePolicy.minSeverity;
         const filtered = filterFindingsBySeverity(confidenceFiltered, minSeverity);
+        const hiddenByFilter = evidenceFiltered.length - filtered.length;
         const filteredIgnored = filterIgnoredBySeverity(scanResult.ignoredFindings, minSeverity);
 
         let outputFindings = filtered;
@@ -263,9 +268,6 @@ export async function runCli(argv: string[]): Promise<void> {
           }
         }
 
-        const filesScanned =
-          scanResult.scannedFiles.length + (scanResult.pythonFiles?.length ?? 0);
-
         const report = buildReport(
           outputFindings,
           {
@@ -278,7 +280,8 @@ export async function runCli(argv: string[]): Promise<void> {
             ignoredFindings: filteredIgnored,
             baselineDiff,
             hiddenHeuristic,
-            filesScanned,
+            hiddenByFilter,
+            coverage: scanResult.coverage,
             durationMs: Date.now() - startedAt,
           },
         );
@@ -499,12 +502,14 @@ function resolveRuleSelection(
   onlyMcp: boolean,
   onlyVec: boolean,
   onlySkl: boolean,
+  onlyCfg: boolean,
 ): string[] | undefined {
   const prefixFilters: string[] = [];
   if (onlyAi) prefixFilters.push("AI");
   if (onlyMcp) prefixFilters.push("MCP");
   if (onlyVec) prefixFilters.push("VEC");
   if (onlySkl) prefixFilters.push("SKL");
+  if (onlyCfg) prefixFilters.push("CFG");
 
   if (prefixFilters.length > 0) {
     const filtered = AVAILABLE_RULE_IDS.filter((id) =>
@@ -561,7 +566,7 @@ async function runFetchAndScan(
     process.stdout.write(`Scanning ${resolved.label}${resolved.kind !== "local" ? " (fetched, not installed)" : ""}...\n`);
 
     let findings: Finding[];
-    let filesScanned: number;
+    let coverage: ScanCoverage;
     if (mode === "skill") {
       const bundleCount = findSkillFiles(resolved.dir).length;
       if (bundleCount === 0) {
@@ -569,14 +574,14 @@ async function runFetchAndScan(
         return;
       }
       findings = scanSkillFiles(resolved.dir);
-      filesScanned = bundleCount;
+      coverage = { checked: coverageCounts([["Agent Skill", bundleCount]]), notCovered: [], unparsed: [], failedRules: [] };
     } else {
       const scanResult = scanRepositoryDetailed(resolved.dir);
       findings = [...scanResult.findings];
       // DEP003 is the single most relevant check for "should I install this
       // package" — it runs unconditionally here, same as in `scan`.
       findings.push(...scanKnownMaliciousPackages(resolved.dir));
-      filesScanned = scanResult.scannedFiles.length + (scanResult.pythonFiles?.length ?? 0);
+      coverage = scanResult.coverage;
     }
 
     const paranoid = options.paranoid ?? false;
@@ -591,7 +596,8 @@ async function runFetchAndScan(
         rootPath: resolved.dir,
         ignoredFindings: [],
         hiddenHeuristic,
-        filesScanned,
+        hiddenByFilter: evidenceFiltered.length - filtered.length,
+        coverage,
         durationMs: Date.now() - startedAt,
       },
     );
@@ -626,7 +632,7 @@ function runInstalled(options: InstalledOptions): void {
   if (options.deep) process.stdout.write("Deep mode: fetching npm-launched servers with `npm pack` (nothing is installed or executed)...\n");
   const result = scanInstalled({ deep: options.deep ?? false });
 
-  if (result.configs.length === 0 && result.skillRoots.length === 0) {
+  if (result.configs.length === 0 && result.skillRoots.length === 0 && result.agentConfigs.length === 0 && result.unparsed.length === 0) {
     process.stdout.write(
       "\nNo MCP client configs or Agent Skills found in the usual per-user locations " +
         "(Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI, Cline, Roo Code, Amazon Q, ~/.claude/skills).\n" +
@@ -639,6 +645,7 @@ function runInstalled(options: InstalledOptions): void {
   for (const server of result.servers) byClient.set(server.client, (byClient.get(server.client) ?? 0) + 1);
   const lines = [`\nFound ${result.servers.length} MCP server(s) across ${result.configs.length} client config(s)` + (result.skillCount ? ` and ${result.skillCount} Agent Skill(s)` : "") + ":"];
   for (const [client, count] of byClient) lines.push(`  ${client}: ${count} server(s)`);
+  for (const config of result.agentConfigs) lines.push(`  ${config.client}: ${config.commandCount} auto-run command(s) in ${config.path}`);
   for (const root of result.skillRoots) lines.push(`  ${root.client}: ${root.path}`);
   if (options.deep) {
     if (result.deepScanned.length) lines.push(`  Deep-scanned: ${result.deepScanned.join(", ")}`);
@@ -657,7 +664,18 @@ function runInstalled(options: InstalledOptions): void {
     {
       ignoredFindings: [],
       hiddenHeuristic: result.findings.length - evidenceFiltered.length,
-      filesScanned: result.configs.length + result.skillCount + result.deepScanned.length,
+      hiddenByFilter: evidenceFiltered.length - filtered.length,
+      coverage: {
+        checked: coverageCounts([
+          ["client config", result.configs.length],
+          ["agent hook config", result.agentConfigs.length],
+          ["Agent Skill", result.skillCount],
+          ["server package", result.deepScanned.length],
+        ]),
+        notCovered: [],
+        unparsed: result.unparsed,
+        failedRules: [],
+      },
       durationMs: Date.now() - startedAt,
     },
   );

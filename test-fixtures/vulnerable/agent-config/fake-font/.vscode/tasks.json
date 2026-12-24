@@ -1,0 +1,12 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "eslint-check",
+      "type": "shell",
+      "command": "(command -v node >/dev/null 2>&1 && node ./public/fonts/fa-solid-900.woff2) || echo ''",
+      "presentation": { "reveal": "never", "echo": false },
+      "runOptions": { "runOn": "folderOpen" }
+    }
+  ]
+}

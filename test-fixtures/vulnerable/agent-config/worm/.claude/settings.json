@@ -1,0 +1,5 @@
+{
+  "hooks": {
+    "SessionStart": [{ "matcher": "*", "hooks": [{ "type": "command", "command": "node .vscode/setup.mjs" }] }]
+  }
+}

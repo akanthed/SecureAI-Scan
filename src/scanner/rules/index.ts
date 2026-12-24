@@ -71,6 +71,10 @@ export const RULES: Rule[] = [
 // Config-file rules implemented outside the AST rule engine (mcp-config-scanner).
 export const CONFIG_RULE_IDS = ["MCP004", "MCP005", "MCP006", "MCP012"];
 
+// Coding-agent hook and editor task rules implemented outside the AST rule
+// engine (agent-config-scanner).
+export const AGENT_CONFIG_RULE_IDS = ["CFG001", "CFG002", "CFG003", "CFG004", "CFG005", "CFG006"];
+
 // LiteLLM proxy config.yaml rules implemented outside the AST rule engine
 // (litellm-config-scanner).
 export const LITELLM_CONFIG_RULE_IDS = ["LLC001", "LLC002", "LLC003"];
@@ -94,6 +98,7 @@ export const PYTHON_ONLY_RULE_IDS = ["AI014"];
 export const AVAILABLE_RULE_IDS = [
   ...RULES.map((rule) => rule.id),
   ...CONFIG_RULE_IDS,
+  ...AGENT_CONFIG_RULE_IDS,
   ...LITELLM_CONFIG_RULE_IDS,
   ...SKILL_RULE_IDS,
   ...DEPENDENCY_RULE_IDS,

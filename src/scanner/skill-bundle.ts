@@ -354,7 +354,7 @@ const EGRESS_CALL =
  * looks realistic, and excluding every subdomain of a reserved domain would
  * blind this check to exactly that shape.
  */
-const LOCAL_HOST_RE =
+export const LOCAL_HOST_RE =
   /^(?:https?:\/\/)?(?:localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+|(?:example\.(?:com|org|net)|test|invalid|local))\b/i;
 
 /** `curl … | bash` and friends: fetch remote content and execute it directly. */

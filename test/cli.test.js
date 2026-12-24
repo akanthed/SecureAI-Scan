@@ -162,12 +162,61 @@ test("installed audits the configs and skills under $HOME through the CLI", () =
   }
 });
 
+test("scan --only-cfg and -r CFG002 reach the agent config rules through the CLI", () => {
+  const all = run(["scan", "test-fixtures/vulnerable", "--only-cfg", "--limit", "20", "--fail-on", "critical"]);
+  assert.equal(all.status, 1);
+  for (const id of ["CFG001", "CFG002", "CFG003", "CFG004"]) assert.match(all.stdout, new RegExp(id));
+  assert.doesNotMatch(all.stdout, /\b(?:AI|MCP|SKL|VEC|DEP)\d{3}\b/);
+  const one = run(["scan", "test-fixtures/vulnerable/agent-config", "-r", "CFG002"]);
+  assert.match(one.stdout, /CFG002/);
+  assert.doesNotMatch(one.stdout, /CFG00[134]/);
+});
+
+test("a scan only claims a clean result for what it read", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "secureai-cli-clean-"));
+  try {
+    const empty = run(["scan", dir]);
+    assert.equal(empty.status, 0);
+    assert.match(empty.stdout, /Nothing was checked/);
+    assert.doesNotMatch(empty.stdout, /✓|No findings/);
+
+    fs.writeFileSync(path.join(dir, "a.ts"), "export const a = 1;\n");
+    fs.writeFileSync(path.join(dir, "b.mjs"), "export const b = 1;\n");
+    const clean = run(["scan", dir]);
+    assert.match(clean.stdout, /✓ No findings/);
+    assert.match(clean.stdout, /Checked: 1 TS\/JS/);
+    assert.match(clean.stdout, /Not covered by any rule: 1 \.mjs/);
+
+    fs.writeFileSync(path.join(dir, ".mcp.json"), "{ broken");
+    const partial = run(["scan", dir]);
+    assert.match(partial.stdout, /could not be parsed: \.mcp\.json/);
+    assert.doesNotMatch(partial.stdout, /✓/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("an empty report says when --severity or a baseline hid the findings", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "secureai-cli-hidden-"));
+  try {
+    fs.writeFileSync(path.join(dir, ".mcp.json"), JSON.stringify({ mcpServers: { x: { command: "npx", args: ["-y", "some-mcp"] } } }));
+    assert.match(run(["scan", dir, "--severity", "critical"]).stdout, /1 finding\(s\) hidden by the severity or confidence filter/);
+    const baseline = path.join(dir, "baseline.json");
+    run(["scan", dir, "--baseline", baseline]);
+    const again = run(["scan", dir, "--baseline", baseline]).stdout;
+    assert.match(again, /No new findings since the baseline/);
+    assert.match(again, /1 known finding\(s\) in the baseline/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("--help lists the full MCP rule range for --only-mcp", () => {
   const { stdout } = run(["scan", "--help"]);
   assert.match(stdout, /MCP001–MCP014/);
 });
 
-for (const ruleId of ["AI001", "MCP010", "MCP013", "MCP014", "SKL001", "SKL004", "SKL005", "DEP003"]) {
+for (const ruleId of ["AI001", "MCP010", "MCP013", "MCP014", "SKL001", "SKL004", "SKL005", "DEP003", "CFG001", "CFG006"]) {
   test(`explain ${ruleId} renders without throwing`, () => {
     const { stdout, status } = run(["explain", ruleId]);
     assert.equal(status, 0);

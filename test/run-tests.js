@@ -18,3 +18,4 @@ import "./corpus-runner.test.js";
 import "./fetch-target.test.js";
 import "./rule-consistency.test.js";
 import "./launch.test.js";
+import "./agent-config.test.js";

