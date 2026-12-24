@@ -1,6 +1,6 @@
 # Rules
 
-**48 rules**, mapped to the [OWASP Top 10 for LLM Applications (2026)](https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/) and, where applicable, the OWASP Top 10 for Agentic Applications (ASI) and the [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/). See the [versioned coverage and limits](OWASP2026.md).
+**54 rules**, mapped to the [OWASP Top 10 for LLM Applications (2026)](https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/) and, where applicable, the OWASP Top 10 for Agentic Applications (ASI) and the [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/). See the [versioned coverage and limits](OWASP2026.md).
 
 | Rule | What it reports | OWASP |
 |------|-----------------|-------|
@@ -49,6 +49,12 @@
 | DEP001 | Dependency name not found in the registry (opt-in `--check-dependencies`) | LLM04 |
 | DEP002 | Dependency name one edit away from a popular package (opt-in) | LLM04 |
 | DEP003 | Dependency with a documented malicious release or critical CVE, checked offline | LLM04 · MCP04 |
+| CFG001 | Agent hook or folder-open task downloads code and executes it (official installers: `--paranoid` only) | LLM04 · MCP04 |
+| CFG002 | Agent hook or folder-open task executes a script disguised as a font, image or media file | LLM04 · MCP04 |
+| CFG003 | Agent hook runs a script in `.vscode/`, or a folder-open task runs a known worm dropper in an agent's directory | LLM04 · MCP04 |
+| CFG004 | Agent hook or folder-open task sends a credential file to an external host | LLM02 |
+| CFG005 | Project config redirects the model API to another host (`--paranoid` only) | LLM04 |
+| CFG006 | Project config switches off an approval prompt (`--paranoid` only) | LLM03 · MCP02 |
 | LLC001 | Hardcoded secret in a LiteLLM proxy `config.yaml` | LLM02 |
 | LLC002 | LiteLLM proxy `api_base` over plaintext HTTP | LLM04 |
 | LLC003 | LiteLLM proxy config with no `guardrails:` section (`--paranoid` only) | LLM03 |

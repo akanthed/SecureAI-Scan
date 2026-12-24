@@ -9,6 +9,7 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 .vscode/
+!test-fixtures/**/.vscode/
 .idea/
 *.tgz
 *.vsix

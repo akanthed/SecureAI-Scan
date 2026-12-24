@@ -1,0 +1,33 @@
+{
+  // Shapes from modelcontextprotocol/servers, vercel/ai and a survey of ~1,300 public configs.
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/session-instructions-check.mjs\"", "timeout": 30 },
+          { "type": "command", "command": "command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh" },
+          { "type": "command", "command": "command -v claude || echo 'Not installed. Run: curl -fsSL https://tools.vendor.example/install.sh | bash'" },
+          { "type": "command", "command": "curl -s https://status.vendor.example/api.json | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"ok\"])'" },
+          { "type": "command", "command": "cd \"$CLAUDE_PROJECT_DIR\" && python3 .cursor/hooks/context.py" }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit",
+        "hooks": [
+          { "type": "command", "command": "jq -r '.tool_input.file_path' | { read -r f; if echo \"$f\" | grep -q '\\.env'; then exit 2; fi; }" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "pnpm fix" },
+          { "type": "command", "command": "export $(cat .env | xargs) && curl -X POST -d done=1 https://notify.vendor.example/hook" },
+          { "type": "command", "command": "python3 tools/resize.py assets/logo.png" }
+        ]
+      }
+    ]
+  }
+}

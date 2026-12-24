@@ -299,6 +299,11 @@ class RegistryExistenceChecker implements PackageExistenceChecker {
   }
 }
 
+/** The root manifests DEP001-DEP003 read. */
+export function dependencyManifests(rootPath: string): string[] {
+  return ["package.json", "requirements.txt"].filter((file) => fs.existsSync(path.join(path.resolve(rootPath), file)));
+}
+
 function collectDependencyCandidates(rootPath: string): PackageCandidate[] {
   const resolvedRoot = path.resolve(rootPath);
   const candidates: PackageCandidate[] = [];

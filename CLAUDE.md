@@ -71,6 +71,7 @@ node dist/index.js bom .
 - **TS/JS**: AST-based via `ts-morph` (`src/scanner/project.ts` builds the `Project`; rules in `src/scanner/rules/*.ts` walk the AST).
 - **Python**: AST-based via `tree-sitter` + `tree-sitter-python` (`src/scanner/python-ast.ts` builds one indexed tree per file; `src/scanner/python-scanner.ts` runs the rules). Imports, calls, assignments, attributes, tuple/list targets, decorators, functions, scopes, arguments, dictionary fields, and strings must come from AST nodes — never reconstruct structure with raw-line regex. Regex is allowed only to classify a node's text after syntax establishes what the node is (for example, an injection phrase inside an AST-confirmed tool-description string). LLM receivers are bound from SDK constructor assignment nodes, so renamed clients remain visible. Tree-sitter error recovery is deliberate: a malformed file is scanned, not allowed to abort the repository.
 - **Config/content files scanned off disk directly** (not via the ts-morph `Project`): `src/scanner/mcp-config-scanner.ts` (`.mcp.json`, `claude_desktop_config.json`, `.cursor/mcp.json` → `MCP004`–`MCP006`) and `src/scanner/skill-scanner.ts` (Agent Skill bundles → `SKL001`–`SKL005`, reusing the same invisible-Unicode/injection-phrase/cross-reference checks in `tool-poisoning-checks.ts` that the MCP tool-poisoning rules use).
+- **Agent and editor configs** (`src/scanner/agent-config-scanner.ts` → `CFG001`–`CFG006`): commands a cloned repo runs on its own, from `.claude`/`.codex`/`.cursor`/`.gemini` hooks and `.vscode/tasks.json` `folderOpen` tasks. Never report a hook for existing: `modelcontextprotocol/servers` ships the same `node <repo script>` shape the worms use. A `*_BASE_URL` override is `heuristic` because gateways are the overwhelmingly common case. Write new test commands with `.example` hosts and avoid copying live malware strings, which antivirus quarantines on contributors' machines.
 - **Dependency advisories** (`DEP001`–`DEP003`) run out of `src/scanner/dependency-guard.ts` against two bundled sources: the hand-curated `src/scanner/advisories.ts` (in-the-wild malicious releases) and the generated `src/scanner/advisories-generated.ts` (HIGH/CRITICAL OSV advisories for an LLM/MCP/RAG watchlist, regenerated with `npm run sync-advisories`). DEP003 always runs offline; DEP001/DEP002 (registry lookups, typosquat detection) are opt-in via `--check-dependencies` since they need network access.
 
 `src/scanner/scan.ts` (`scanRepositoryDetailed`) is the entry point that runs all of the above, merges findings, dedupes, and applies `// secureai-ignore RULE_ID: reason` suppression comments.
@@ -124,6 +125,10 @@ Any change to a rule's detection logic must be checked against this corpus, **an
 ### Findings pipeline (after collection)
 
 `Finding[]` → evidence filter (`--paranoid`) → confidence filter (`--min-confidence`) → severity filter → baseline diff (`src/scanner/baseline.ts`, tracks new/changed only) → report (`src/scanner/reporter.ts`, formats: terminal, `sarif`, `json`, `markdown`, `html`).
+
+### Coverage is part of the result
+
+`ScanResult.coverage` (`src/scanner/coverage.ts`) records what was read, what no rule covers, what could not be parsed, and which rules crashed. The reporter prints a green tick only when something was read and nothing failed. Any new off-disk scanner must take a `ConfigInputs` and push every file it reads to `read` or `unparsed`; swallowing a parse error silently turns it into "clean".
 
 ### Other entry points
 

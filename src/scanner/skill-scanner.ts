@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Evidence, Finding, TraceStep } from "./types.js";
+import type { ConfigInputs, Evidence, Finding, TraceStep } from "./types.js";
 import { evidenceConfidence } from "./confidence.js";
 import {
   findCrossToolReference,
@@ -829,9 +829,10 @@ function scanAllowedToolsOverreach(bundle: SkillBundle, parsed: ParsedSkill): Fi
   return findings;
 }
 
-export function scanSkillFiles(rootPath: string, skipPaths?: string[]): Finding[] {
+export function scanSkillFiles(rootPath: string, skipPaths?: string[], inputs?: ConfigInputs): Finding[] {
   const findings: Finding[] = [];
   const bundles = findSkillBundles(rootPath, skipPaths);
+  inputs?.read.push(...bundles.map((b) => b.skillRelPath));
 
   const parsedByBundle = new Map<SkillBundle, ParsedSkill>();
   for (const bundle of bundles) {

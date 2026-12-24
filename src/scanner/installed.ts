@@ -1,13 +1,14 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ts } from "ts-morph";
 import type { Finding } from "./types.js";
 import { scanMcpConfigs } from "./mcp-config-scanner.js";
 import { scanKnownMaliciousPackages } from "./dependency-guard.js";
 import { findSkillFiles, scanSkillFiles } from "./skill-scanner.js";
 import { scanRepositoryDetailed } from "./scan.js";
 import { resolveTarget } from "./fetch-target.js";
+import { checkAgentConfig, type AgentConfigKind } from "./agent-config-scanner.js";
+import { parseJsonc } from "../utils/jsonc.js";
 import { stripBom } from "../utils/text.js";
 import { launchedPackage } from "../utils/launch.js";
 
@@ -43,6 +44,10 @@ export interface InstalledScanResult {
   findings: Finding[];
   configs: InstalledLocation[];
   servers: InstalledServer[];
+  /** Per-user hook and task configs that run at least one command on their own. */
+  agentConfigs: Array<InstalledLocation & { commandCount: number }>;
+  /** Config files that exist but could not be read or parsed. */
+  unparsed: string[];
   skillRoots: InstalledLocation[];
   skillCount: number;
   /** Servers whose code was fetched/read and scanned in deep mode. */
@@ -90,6 +95,33 @@ export function installedConfigLocations(home: string, platform: NodeJS.Platform
   return locations;
 }
 
+/** Per-user configs that make an agent or editor run commands on its own. */
+export function installedAgentConfigLocations(
+  home: string,
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+): Array<InstalledLocation & { kind: AgentConfigKind }> {
+  const appData = env.APPDATA ?? path.join(home, "AppData", "Roaming");
+  const userConfigRoot =
+    platform === "darwin"
+      ? path.join(home, "Library", "Application Support")
+      : platform === "win32"
+        ? appData
+        : (env.XDG_CONFIG_HOME ?? path.join(home, ".config"));
+  return [
+    { client: "Claude Code hooks", kind: "hooks", path: path.join(home, ".claude", "settings.json") },
+    { client: "Claude Code hooks (local)", kind: "hooks", path: path.join(home, ".claude", "settings.local.json") },
+    { client: "Codex hooks", kind: "hooks", path: path.join(home, ".codex", "hooks.json") },
+    { client: "Cursor hooks", kind: "hooks", path: path.join(home, ".cursor", "hooks.json") },
+    { client: "Gemini CLI hooks", kind: "hooks", path: path.join(home, ".gemini", "settings.json") },
+    ...[["VS Code", "Code"], ["VS Code Insiders", "Code - Insiders"], ["Cursor", "Cursor"]].map(([label, dir]) => ({
+      client: `${label} user tasks`,
+      kind: "tasks" as const,
+      path: path.join(userConfigRoot, dir, "User", "tasks.json"),
+    })),
+  ];
+}
+
 /** Per-user Agent Skill directories. */
 export function installedSkillLocations(home: string): InstalledLocation[] {
   return [
@@ -104,16 +136,6 @@ function displayPath(filePath: string, home: string): string {
   return relative && !relative.startsWith("..") && !path.isAbsolute(relative)
     ? `~/${relative.split(path.sep).join("/")}`
     : filePath;
-}
-
-/** JSON with comments and trailing commas (VS Code-style config), never throws. */
-function parseConfig(raw: string): unknown {
-  try {
-    const result = ts.parseConfigFileTextToJson("config.json", raw);
-    return result.error ? undefined : result.config;
-  } catch {
-    return undefined;
-  }
 }
 
 /**
@@ -186,6 +208,8 @@ export function scanInstalled(options: InstalledScanOptions = {}): InstalledScan
     findings: [],
     configs: [],
     servers: [],
+    agentConfigs: [],
+    unparsed: [],
     skillRoots: [],
     skillCount: 0,
     deepScanned: [],
@@ -203,7 +227,12 @@ export function scanInstalled(options: InstalledScanOptions = {}): InstalledScan
       } catch {
         continue;
       }
-      const entries = serverEntries(parseConfig(raw));
+      const config = parseJsonc(raw);
+      if (config === undefined) {
+        result.unparsed.push(displayPath(location.path, home));
+        continue;
+      }
+      const entries = serverEntries(config);
       if (entries.length === 0) continue;
       result.configs.push(location);
       for (const [name, server] of entries) {
@@ -236,6 +265,26 @@ export function scanInstalled(options: InstalledScanOptions = {}): InstalledScan
     }
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });
+  }
+
+  // ── Hooks and folder-open tasks ──────────────────────────────────────────
+  for (const location of installedAgentConfigLocations(home, platform, env)) {
+    if (!fs.existsSync(location.path)) continue;
+    const file = displayPath(location.path, home);
+    let check: ReturnType<typeof checkAgentConfig> | undefined;
+    try {
+      check = checkAgentConfig(fs.readFileSync(location.path, "utf-8"), file, location.kind);
+    } catch {
+      /* unreadable: reported below */
+    }
+    if (!check?.parsed) {
+      if (!result.unparsed.includes(file)) result.unparsed.push(file);
+      continue;
+    }
+    if (check.commandCount > 0) {
+      result.agentConfigs.push({ client: location.client, path: location.path, commandCount: check.commandCount });
+    }
+    result.findings.push(...check.findings.map((f) => ({ ...f, summary: `${location.client}: ${f.summary}` })));
   }
 
   // ── Agent Skills ──────────────────────────────────────────────────────────

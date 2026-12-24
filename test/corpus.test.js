@@ -105,6 +105,13 @@ const EXPECTED_VULNERABLE = [
   ["SKL009", "vulnerable/skills/memory-persist-skill/SKILL.md"],
   // SKL010 — unsafe YAML/JSON deserialization tag in a bundled config file.
   ["SKL010", "vulnerable/skills/unsafe-yaml-skill/config.yaml"],
+  // CFG: commands a cloned repo's agent/editor config runs on its own.
+  ["CFG001", "vulnerable/agent-config/remote-task/.vscode/tasks.json"],
+  ["CFG001", "vulnerable/agent-config/remote-task/.claude/settings.json"],
+  ["CFG002", "vulnerable/agent-config/fake-font/.vscode/tasks.json"],
+  ["CFG003", "vulnerable/agent-config/worm/.claude/settings.json"],
+  ["CFG003", "vulnerable/agent-config/worm/.vscode/tasks.json"],
+  ["CFG004", "vulnerable/agent-config/env-upload/.claude/settings.json"],
   // Backfilled recall coverage — these six rules were registered and shipping
   // with no fixture-corpus proof they still fire (docs/PROJECT_AUDIT.md §1.3).
   ["AI011", "vulnerable/multiagent_trust.ts"],

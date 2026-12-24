@@ -21,6 +21,7 @@ Detection scope is fixed to **LLM, MCP, and RAG/agent-related risk.** Concretely
 | Unauthenticated LLM access | AI003 | An LLM call reachable from a request handler before any authentication |
 | MCP tool-argument injection | MCP013, MCP014 | A model-chosen tool argument composed into a shell command, or joined onto a base directory without containment |
 | Agent Skill bundle risk | SKL004–SKL010 | Staged payloads, credential exfiltration, load-time command execution, unscoped Bash grants, remote instruction fetch, context-file backdoors, unsafe YAML tags |
+| Coding agent and editor config | CFG001–006 | Commands that run when a cloned repository is opened: hooks in `.claude/`, `.codex/`, `.cursor/`, `.gemini/`, and `folderOpen` tasks in `.vscode/tasks.json`. The script a hook starts is not analyzed, only the command |
 | LiteLLM proxy config | LLC001–003 | Literal secrets, plaintext provider endpoints, and no guardrails in `config.yaml` |
 | RAG / vector-store weaknesses | AI007, VEC001–004 | Retrieved content interpolated into privileged prompts; vector search/ingestion without tenant isolation |
 | Known-malicious/vulnerable dependencies | DEP001–003 | Documented backdoors and critical CVEs in AI-ecosystem packages, version-range aware |

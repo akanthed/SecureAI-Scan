@@ -18,7 +18,7 @@
 A default scan reports only what it can prove. No account, no upload, nothing leaves your machine. TypeScript, JavaScript, Python, MCP configs, and Agent Skill bundles are detected automatically.
 
 ```bash
-npx --yes secureai-scan@0.13.1 scan .
+npx --yes secureai-scan@0.14.0 scan .
 ```
 
 <p align="center">
@@ -74,6 +74,16 @@ It's scoped deliberately to LLM, MCP, RAG, and agent risks. It is not a general 
 - **Known-bad packages, offline.** Documented malicious releases and HIGH/CRITICAL CVEs for LLM/MCP/RAG packages, version-range aware.
 - **Reports** for the terminal, SARIF (GitHub code scanning), JSON, Markdown, and HTML, plus an AI bill of materials and an OWASP threat model.
 
+## Check a repo before your agent opens it
+
+Hooks in `.claude/settings.json` and `folderOpen` tasks in `.vscode/tasks.json` run commands when a project is opened. Clone it, then scan it from outside:
+
+```bash
+npx --yes secureai-scan@0.14.0 scan ./cloned-repo --only-cfg
+```
+
+It reports commands that download and run code, run a script disguised as a font, start a known worm dropper, or upload a credential file. Ordinary hooks are not reported. See [what we found in 1,297 public configs](docs/RealWorldFindings.md#hooks-and-tasks-that-run-when-you-open-a-repo).
+
 ## Audit what's already installed
 
 ```bash
@@ -81,7 +91,7 @@ secureai-scan installed          # the MCP servers and skills your AI clients al
 secureai-scan installed --deep   # also scan each server's code for command injection and path traversal
 ```
 
-`installed` reads the per-user MCP configs of Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI, Cline, Roo Code, and Amazon Q, plus `~/.claude/skills`. It reports unpinned packages, known-malicious or vulnerable releases, inline secrets, plaintext transports, and poisoned skills against the real file and line. It is offline. Findings and the AI-BOM name the launcher and package, or a URL's scheme and host, and never print launch arguments or query strings, so a token in a config doesn't end up in a report or a SARIF upload. `--deep` fetches each npm-launched server with `npm pack` (never installed or executed) and reads locally launched servers in place, then runs the full rule set on their code.
+`installed` reads the per-user MCP configs of Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI, Cline, Roo Code, and Amazon Q, plus `~/.claude/skills` and the hooks and folder-open tasks that run on their own. It reports unpinned packages, known-malicious or vulnerable releases, inline secrets, plaintext transports, and poisoned skills against the real file and line. It is offline. Findings and the AI-BOM name the launcher and package, or a URL's scheme and host, and never print launch arguments or query strings, so a token in a config doesn't end up in a report or a SARIF upload. `--deep` fetches each npm-launched server with `npm pack` (never installed or executed) and reads locally launched servers in place, then runs the full rule set on their code.
 
 ## Scan before you install
 
@@ -118,7 +128,7 @@ Use the GitHub Action (inline PR annotations, Security tab) or the pre-commit ho
 
 ## Rules
 
-**48 rules** mapped to the OWASP Top 10 for LLM Applications (2026), the Agentic (ASI) list, and the OWASP MCP Top 10. Full table: **[Rules](docs/Rules.md)**. Run `secureai-scan explain <RULE_ID>` for any one.
+**54 rules** mapped to the OWASP Top 10 for LLM Applications (2026), the Agentic (ASI) list, and the OWASP MCP Top 10. Full table: **[Rules](docs/Rules.md)**. Run `secureai-scan explain <RULE_ID>` for any one.
 
 DEP003 checks an offline advisory list of documented AI-toolchain supply-chain incidents (the postmark-mcp backdoor, the 2026 Mini Shai-Hulud releases of `guardrails-ai`, `mistralai`, `@mistralai/*` and others, and the `easy-day-js` dependency from the Mastra compromise) plus OSV CVEs. A package is listed only with a public incident report and exact versions. It reads the root `package.json` and `requirements.txt`, not lockfiles, so a bad release that appears only transitively is not seen.
 

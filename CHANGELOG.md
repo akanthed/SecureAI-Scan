@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.0 — 2026-12-24
+
+### Added
+- **CFG001–CFG006: commands a cloned repository runs when you open it.** Reads hooks in `.claude/settings.json`, `.claude/settings.local.json`, `.codex/hooks.json`, `.cursor/hooks.json` and `.gemini/settings.json`, and `folderOpen` tasks in `.vscode/tasks.json` and `.code-workspace` files. Reports downloads piped into a shell, scripts disguised as fonts or images, the cross-linked droppers used by the 2026 npm worms, and credential uploads. API redirects and disabled approval prompts are shown with `--paranoid`. Thresholds were set on 1,297 public configs ([details](docs/RealWorldFindings.md#hooks-and-tasks-that-run-when-you-open-a-repo)).
+- `scan --only-cfg`, and `installed` now checks per-user hooks and tasks.
+- **Reports state what was checked.** Every report lists the inputs read, source files no rule covers (such as `.mjs` and `.go`), configs that could not be parsed, and rules that failed. The JSON report has it under `meta.coverage`, and the MCP server's `scan_repository` returns `coverage`.
+
+### Fixed
+- A scan that read nothing printed "✓ No findings". It now says nothing was checked. The exit code is unchanged.
+- An empty report now says when findings were hidden by `--severity`, `--min-confidence` or a baseline.
+- MCP configs with comments or trailing commas (legal in `.vscode/mcp.json`) were skipped silently. They are now scanned.
+
 ## 0.13.1 — 2026-11-29
 
 ### Fixed (false positives)

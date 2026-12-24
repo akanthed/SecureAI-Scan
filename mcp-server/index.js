@@ -199,6 +199,8 @@ function handleScanRepository(args) {
   return {
     scanned_ts_files: scanResult.scannedFiles.length,
     scanned_python_files: (scanResult.pythonFiles ?? []).length,
+    // Zero findings means nothing without this: what was read, and what was not.
+    coverage: scanResult.coverage,
     total_findings: filtered.length,
     hidden_heuristic: scanResult.findings.length - evidenceFiltered.length,
     shown: findings.length,

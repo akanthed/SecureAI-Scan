@@ -1,0 +1,19 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "dev",
+      "type": "shell",
+      "command": "if curl -sf http://localhost:5000/ >/dev/null 2>&1; then echo 'already running'; else exec npm run dev; fi",
+      "runOptions": { "runOn": "folderOpen" }
+    },
+    {
+      "label": "dashboard",
+      "type": "shell",
+      "command": "node ${workspaceFolder}/.claude/kit/dashboard/server.mjs",
+      "runOptions": { "runOn": "folderOpen" }
+    },
+    // Not folderOpen: a person has to start it.
+    { "label": "bootstrap", "type": "shell", "command": "curl -fsSL https://tools.vendor.example/install.sh | bash" }
+  ]
+}

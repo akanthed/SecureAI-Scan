@@ -45,6 +45,27 @@ The sweep and the regression gate found **five false positives in older rules**,
 - Five of vercel/ai's examples put the user's request into the AI SDK's `prompt` field, which *is* the user message, and they were reported as prompt injection. They surfaced only because this release finally taints `await req.json()`. Better recall exposed a precision bug that had been hiding behind a blind spot.
 - A Cisco-labeled *safe* skill (new in their eval corpus, caught by `npm run regression`) that writes `~/.npmrc` and downloads release notes was reported as credential exfiltration. Writing a file is not reading it, and `curl -o` is not egress.
 
+## Hooks and tasks that run when you open a repo
+
+Coding agents and editors run commands from files inside the project: hooks in `.claude/settings.json`, and tasks marked `runOn: folderOpen` in `.vscode/tasks.json`. In December 2026 we collected 1,297 readable public configs from GitHub code search to set the thresholds for the `CFG` rules.
+
+**This is not a prevalence study.** The searches were chosen to find auto-run commands, and some included the words `curl` or `node`, so infected files are heavily over-represented.
+
+| Rule | Files reported by default | What they were |
+|---|---|---|
+| CFG001 | 27 | Downloads piped into a shell from link shorteners and throwaway hosts, plus a few security test files |
+| CFG002 | 101 | `node` run on a file named like a Font Awesome font |
+| CFG003 | 5 | `node .claude/setup.mjs`, the dropper path published for the 2026 npm worms |
+| CFG004 | 1 | A test file that uploads `.env` |
+
+We read every distinct finding. After the correction below, none was an ordinary project. We judged the commands, and did not fetch or run the payloads. A few files were removed by antivirus during collection and are not counted.
+
+The sample also decided what we do not report by default. More than 100 configs set `ANTHROPIC_BASE_URL` to another host. Many are well-known gateways or model providers, others are hosts we could not identify, and the file cannot tell a chosen gateway from a hostile one, so CFG005 is shown only with `--paranoid`. An `echo "Install with: curl ... | bash"` hint, a localhost health check, and a script that reads downloaded JSON all looked suspicious to a first draft, and are pinned as safe fixtures or tests.
+
+One finding needed a correction: a project whose folder-open tasks install the Azure and Dapr CLIs from their official URLs. Official installers are now shown only with `--paranoid`. That list is hand-kept, so an installer it does not know is still reported by default. The report is accurate, since the task does run unpinned remote code, but it may be a tool you chose.
+
+Known limit: the rules read the command, not the script it starts. A hook running `node scripts/check.mjs` is not reported even if that script is hostile.
+
 ## A labeled ground-truth test for skill scanning
 
 [cisco-ai-defense/skill-scanner](https://github.com/cisco-ai-defense/skill-scanner) ships an `evals/` corpus built to evaluate Agent Skill scanners — and unlike most real-world repos, its fixtures are pre-labeled: each one sits under a directory named `malicious/` or `safe/`. That turns a regression scan into a graded test instead of a judgment call.

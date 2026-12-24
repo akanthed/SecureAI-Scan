@@ -26,7 +26,7 @@ secureai-scan init                            # policy file + CI workflow
 | Flag | What it does |
 |------|---------------|
 | `-r, --rules <list>` | run only these rule IDs, e.g. `AI001,MCP007` |
-| `--only-ai` / `--only-mcp` / `--only-vec` / `--only-skl` | run only one rule category |
+| `--only-ai` / `--only-mcp` / `--only-vec` / `--only-skl` / `--only-cfg` | run only one rule category |
 | `--check-dependencies` | also check `package.json`/`requirements.txt` against the npm/PyPI registry for typos and hallucinated packages (`DEP001`/`DEP002`). Auto-enabled if you select those rules directly via `-r` — you never need to remember to pass both. Not needed for `DEP003` (known-malicious packages), which always runs offline |
 
 **CI / workflow**

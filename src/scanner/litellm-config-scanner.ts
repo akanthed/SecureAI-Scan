@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { load as yamlLoad } from "js-yaml";
-import type { Finding } from "./types.js";
+import type { ConfigInputs, Finding } from "./types.js";
 import { evidenceConfidence, identifierTokens } from "./confidence.js";
 import { stripBom } from "../utils/text.js";
 
@@ -190,7 +190,7 @@ function isLiteralSecret(key: string, value: unknown): value is string {
   return true;
 }
 
-export function scanLiteLlmConfigs(rootPath: string, skipPaths?: string[]): Finding[] {
+export function scanLiteLlmConfigs(rootPath: string, skipPaths?: string[], inputs?: ConfigInputs): Finding[] {
   const findings: Finding[] = [];
   const resolvedRoot = path.resolve(rootPath);
 
@@ -204,6 +204,7 @@ export function scanLiteLlmConfigs(rootPath: string, skipPaths?: string[]): Find
     const relFile = path.relative(resolvedRoot, configPath);
     const config = parseLiteLlmConfig(raw);
     if (!config) continue;
+    inputs?.read.push(relFile);
     const lines = raw.split(/\r?\n/);
 
     const credentialBlocks: Array<{ label: string; block: Record<string, unknown> | undefined }> = [

@@ -1,0 +1,1 @@
+{ "version": 1, "hooks": { "afterFileEdit": [{ "command": "node ./.cursor/hooks/format-on-edit.js" }] } }

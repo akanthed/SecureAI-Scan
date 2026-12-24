@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Evidence, Finding, Severity, TraceStep } from "./types.js";
+import { SUPPORTED_INPUTS, coverageTotal, type ScanCoverage } from "./coverage.js";
 import { catalogFor, OWASP_LLM_TOP10_VERSION } from "./catalog.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -13,6 +14,7 @@ export interface ReportMeta {
   scannedAt: string;
   filesScanned?: number;
   durationMs?: number;
+  coverage?: ScanCoverage;
 }
 
 export interface ReportSummary {
@@ -21,6 +23,8 @@ export interface ReportSummary {
   byEvidence: Record<Evidence, number>;
   /** Findings hidden because they are heuristic tier (shown with --paranoid). */
   hiddenHeuristic?: number;
+  /** Findings hidden by --severity / --min-confidence (or their policy equivalents). */
+  hiddenByFilter?: number;
 }
 
 export interface ReportSnippetLine {
@@ -90,7 +94,10 @@ export interface BuildReportOptions {
   ignoredFindings?: Array<{ finding: Finding; reason: string; annotationLine: number }>;
   baselineDiff?: ReportBaselineDiff;
   hiddenHeuristic?: number;
+  hiddenByFilter?: number;
   filesScanned?: number;
+  /** What the scan read. When given, `filesScanned` defaults to its total. */
+  coverage?: ScanCoverage;
   durationMs?: number;
 }
 
@@ -182,7 +189,8 @@ export function buildReport(
   return {
     meta: {
       ...meta,
-      filesScanned: options?.filesScanned,
+      filesScanned: options?.filesScanned ?? (options?.coverage ? coverageTotal(options.coverage) : undefined),
+      coverage: options?.coverage,
       durationMs: options?.durationMs,
     },
     summary: {
@@ -190,6 +198,7 @@ export function buildReport(
       bySeverity,
       byEvidence,
       hiddenHeuristic: options?.hiddenHeuristic,
+      hiddenByFilter: options?.hiddenByFilter,
     },
     baselineDiff: options?.baselineDiff,
     groups,
@@ -306,6 +315,49 @@ const tc = {
   },
 };
 
+/**
+ * The outcome of a report with no findings to show. A clean verdict is only
+ * claimed when something was read; everything that narrows it (hidden,
+ * baselined or suppressed findings, unreadable files, crashed rules, source
+ * no rule covers) is stated next to it.
+ */
+function emptyResult(report: ReportModel): { clean: boolean; headline: string; notes: string[] } {
+  const { summary, meta, baselineDiff } = report;
+  if (meta.coverage && coverageTotal(meta.coverage) === 0) {
+    return {
+      clean: false,
+      headline: "Nothing was checked. No supported files were read here, so this is not a clean result.",
+      notes: [`Supported: ${SUPPORTED_INPUTS}.`, ...coverageNotes(meta.coverage)],
+    };
+  }
+  const notes: string[] = [];
+  const unchanged = baselineDiff && !baselineDiff.created ? baselineDiff.unchangedCount : 0;
+  if (unchanged) notes.push(`${unchanged} known finding(s) in the baseline are unchanged.`);
+  if (summary.hiddenByFilter) notes.push(`${summary.hiddenByFilter} finding(s) hidden by the severity or confidence filter.`);
+  if (summary.hiddenHeuristic) notes.push(`${summary.hiddenHeuristic} heuristic finding(s) hidden — run with --paranoid to see them.`);
+  if (report.ignoredFindings.length > 0) notes.push(`${report.ignoredFindings.length} suppressed via secureai-ignore.`);
+  if (meta.coverage) notes.push(...coverageNotes(meta.coverage));
+  return {
+    clean: !meta.coverage?.unparsed.length && !meta.coverage?.failedRules.length,
+    headline: unchanged ? "No new findings since the baseline." : "No findings at the current evidence level.",
+    notes,
+  };
+}
+
+/** One line per coverage fact; empty kinds are left out. */
+function coverageNotes(coverage: ScanCoverage): string[] {
+  const list = (entries: ScanCoverage["checked"]) => entries.map((e) => `${e.count} ${e.label}`).join(" · ");
+  const notes: string[] = [];
+  if (coverage.checked.length > 0) notes.push(`Checked: ${list(coverage.checked)}`);
+  if (coverage.unparsed.length > 0) {
+    const more = coverage.unparsed.length - 5;
+    notes.push(`Not checked, could not be parsed: ${coverage.unparsed.slice(0, 5).join(", ")}${more > 0 ? ` (+${more} more)` : ""}`);
+  }
+  if (coverage.failedRules.length > 0) notes.push(`Rules that failed and did not run: ${coverage.failedRules.join(", ")}`);
+  if (coverage.notCovered.length > 0) notes.push(`Not covered by any rule: ${list(coverage.notCovered)} file(s)`);
+  return notes;
+}
+
 export function formatTerminalReport(report: ReportModel, limit = 10): string {
   const out: string[] = [];
   const { summary, meta } = report;
@@ -319,10 +371,13 @@ export function formatTerminalReport(report: ReportModel, limit = 10): string {
 
   if (summary.total === 0) {
     out.push("");
-    out.push(`  ${tc.bold(tc.green("✓"))} ${tc.green("No findings at the current evidence level.")}`);
-    if (summary.hiddenHeuristic) {
-      out.push(`  ${tc.dim(`${summary.hiddenHeuristic} heuristic finding(s) hidden — run with --paranoid to see them.`)}`);
-    }
+    const result = emptyResult(report);
+    out.push(
+      result.clean
+        ? `  ${tc.bold(tc.green("✓"))} ${tc.green(result.headline)}`
+        : `  ${tc.bold(tc.yellow("!"))} ${tc.yellow(result.headline)}`,
+    );
+    for (const note of result.notes) out.push(`    ${tc.dim(note)}`);
     out.push("");
     return out.join("\n");
   }
@@ -347,6 +402,9 @@ export function formatTerminalReport(report: ReportModel, limit = 10): string {
   }
   if (report.ignoredFindings.length > 0) {
     out.push(`  ${tc.dim(`${report.ignoredFindings.length} suppressed via secureai-ignore`)}`);
+  }
+  if (meta.coverage) {
+    for (const note of coverageNotes(meta.coverage)) out.push(`  ${tc.dim(note)}`);
   }
 
   const shown = report.groups.slice(0, Math.max(1, limit));
@@ -444,7 +502,13 @@ function formatMarkdown(report: ReportModel): string {
   }
 
   if (report.groups.length === 0) {
-    lines.push("No findings at the current evidence level.");
+    const result = emptyResult(report);
+    lines.push(result.clean ? result.headline : `**${result.headline}**`);
+    lines.push("");
+    for (const note of result.notes) lines.push(`- ${note}`);
+    if (result.notes.length > 0) lines.push("");
+  } else if (report.meta.coverage) {
+    for (const note of coverageNotes(report.meta.coverage)) lines.push(`- ${note}`);
     lines.push("");
   }
 
@@ -816,6 +880,8 @@ function formatHtml(report: ReportModel): string {
   .code-line.hit { background: color-mix(in srgb, var(--medium) 14%, transparent); }
   .muted { color: var(--muted); }
   .empty { text-align: center; padding: 48px 0; color: var(--low); font-size: 17px; }
+  .empty.unchecked { color: var(--medium); }
+  .empty p { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
   @media print { body { background: #fff; } .finding { break-inside: avoid; } }
 </style>
 </head>
@@ -826,9 +892,20 @@ function formatHtml(report: ReportModel): string {
     summary.hiddenHeuristic ? ` · ${summary.hiddenHeuristic} heuristic finding(s) hidden (--paranoid to include)` : ""
   }</div>
   <div class="chips">${chips}</div>
-  ${report.groups.length === 0 ? `<div class="empty">✓ No findings at the current evidence level.</div>` : groupsHtml}
+  ${report.groups.length === 0 ? emptyHtml(report) : coverageHtml(report) + groupsHtml}
   ${ignoredHtml}
 </div>
 </body>
 </html>`;
+}
+
+function emptyHtml(report: ReportModel): string {
+  const result = emptyResult(report);
+  const notes = result.notes.map((note) => `<p>${escapeHtml(note)}</p>`).join("");
+  return `<div class="empty${result.clean ? "" : " unchecked"}">${result.clean ? "✓" : "!"} ${escapeHtml(result.headline)}${notes}</div>`;
+}
+
+function coverageHtml(report: ReportModel): string {
+  if (!report.meta.coverage) return "";
+  return coverageNotes(report.meta.coverage).map((note) => `<p class="muted">${escapeHtml(note)}</p>`).join("");
 }
